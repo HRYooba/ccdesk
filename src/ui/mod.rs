@@ -39,7 +39,7 @@ use crate::usage::{Usage, UsageInfo, UsageWindow};
 ///
 /// | チャンネル | 表すもの | 値 |
 /// |:--|:--|:--|
-/// | 形 | どの agent の行か | 丸（[`DOT_FILLED`]/[`DOT_HOLLOW`]）＝ claude / 菱（[`DIAMOND_FILLED`]/[`DIAMOND_HOLLOW`]）＝ codex |
+/// | 形 | どの agent の行か | 丸＝ claude / 菱＝ codex / 四角＝ antigravity |
 /// | 塗り | 未読（見ていない間にその行が動いた） | 塗り ＝ 未読 / 中空 ＝ 既読 |
 /// | 色 | 状態（[`crate::poll::State`]） | Waiting/Working/Idle/Stopped の 4 色 |
 /// | 明滅 | Working だけ | [`crate::theme::UiTheme::blink`] のコマを順に引く |
@@ -83,16 +83,19 @@ const DOT_HOLLOW: &str = "○";
 /// agent によって欠けることがない
 const DIAMOND_FILLED: &str = "◆";
 const DIAMOND_HOLLOW: &str = "◇";
+const SQUARE_FILLED: &str = "■";
+const SQUARE_HOLLOW: &str = "□";
 
 /// ドットのグリフ。**形が agent、塗りが未読**。色（状態）と明滅（Working）は
 /// [`session_row_line`] が別のチャンネルとして載せる。
 ///
-/// 4 グリフの対応を知るのはここ 1 箇所なので、版行の凡例（[`agent_glyph`]）も
+/// グリフの対応を知るのはここ 1 箇所なので、版行の凡例（[`agent_glyph`]）も
 /// 同じ表を引く ＝ 一覧の記号と凡例の記号が食い違うことがない
 fn dot_glyph(kind: Kind, unread: bool) -> &'static str {
     match kind {
         Kind::Claude => mark(unread, DOT_FILLED, DOT_HOLLOW),
         Kind::Codex => mark(unread, DIAMOND_FILLED, DIAMOND_HOLLOW),
+        Kind::Antigravity => mark(unread, SQUARE_FILLED, SQUARE_HOLLOW),
     }
 }
 
@@ -2499,7 +2502,11 @@ pub(crate) mod tests {
     /// （実際に claude の名前が codex の行にも出ていた）
     #[test]
     fn each_usage_row_shows_its_own_account() {
-        let labels = [(Kind::Claude, "alice-cc"), (Kind::Codex, "alice-cx@example")];
+        let labels = [
+            (Kind::Claude, "alice-cc"),
+            (Kind::Codex, "alice-cx@example"),
+            (Kind::Antigravity, "alice-agy@example"),
+        ];
         let app = App {
             usage: Kind::ORDER
                 .into_iter()
@@ -2916,6 +2923,8 @@ pub(crate) mod tests {
         );
         // ドットは 2 グリフとも 1 桁（既読は空白ではなく ○）
         assert_eq!(DOT_FILLED.width(), 1, "{DOT_FILLED:?} is not 1 column wide");
+        assert_eq!(SQUARE_FILLED.width(), 1);
+        assert_eq!(SQUARE_HOLLOW.width(), 1);
         assert_eq!(DOT_HOLLOW.width(), 1, "{DOT_HOLLOW:?} is not 1 column wide");
         // 行頭 = ペイン印 1 + ドット 1 + 空白 1
         assert_eq!(
@@ -3565,6 +3574,10 @@ pub(crate) mod tests {
         for state in UpdateState::ALL {
             for version in ["", "0.5.0", "2.1.220", "10.20.300"] {
                 for (glyph, name) in &names {
+                    if *name == Kind::Antigravity.title() && state != UpdateState::Current {
+                        // agy currently reports only its installed version.
+                        continue;
+                    }
                     let text = version_row(glyph, name, version, state, DEFAULT_INNER);
                     assert!(
                         text.width() <= DEFAULT_INNER as usize,
@@ -4646,7 +4659,7 @@ pub(crate) mod tests {
         }
     }
 
-    /// **ドットの形が agent を答える。** 4 グリフ（agent 2 × 塗り 2）はすべて別物で、
+    /// **ドットの形が agent を答える。** 各 agent の塗りと中空はすべて別物で、
     /// 状態が変わっても形は動かない ＝ 形と色が互いのチャンネルを侵さない。
     ///
     /// 対応表は [`dot_glyph`] から引くので、記号を手で書き写さない
@@ -5485,12 +5498,12 @@ pub(crate) mod tests {
         };
         assert_eq!(
             row(rect.y + 1),
-            "│ new claude session│",
+            "│ new claude session     │",
             "row 1 is overwritten by the right pane"
         );
         assert_eq!(
-            row(rect.y + 3),
-            "│ remove project    │",
+            row(rect.y + 1 + Kind::ORDER.len() as u16),
+            "│ remove project         │",
             "the last row is overwritten by the right pane"
         );
     }

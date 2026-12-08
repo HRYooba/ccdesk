@@ -669,6 +669,21 @@ pub(crate) fn run_hook(
     Ok(())
 }
 
+/// Receive the session snapshot from agy's title command.
+pub(crate) fn run_antigravity_status() -> anyhow::Result<()> {
+    let observed_at = now_ms();
+    let Some(row) = row_env() else {
+        return Ok(());
+    };
+    let payload = serde_json::from_reader::<_, Value>(std::io::stdin().lock()).ok();
+    if let Some((state, conversation)) = payload.as_ref().and_then(crate::backend::antigravity::status)
+        && let Some(path) = ccdesk::hook_states_path()
+    {
+        record(&path, &row, state, Alert::Silent, observed_at, conversation.as_deref());
+    }
+    Ok(())
+}
+
 /// hook 入力の `notification_type`（`Notification` の payload にだけある）。
 ///
 /// **公式ドキュメントには載っていないが実在する。** claude 本体（2.1.251）の

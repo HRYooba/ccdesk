@@ -5,7 +5,7 @@ one terminal.
 
 Each row **is** a real foreground `claude` session. The list outlives them: closing
 ccdesk ends the processes but keeps the rows, and reopening one resumes the
-conversation. OpenAI's `codex` CLI works the same way — [opt in](#codex-opt-in).
+conversation. You can also opt in to [Codex](#codex) and [Antigravity](#antigravity).
 
 ![ccdesk](screenshots/screenshot.png)
 
@@ -48,6 +48,7 @@ conversation. OpenAI's `codex` CLI works the same way — [opt in](#codex-opt-in
 - Windows 10/11. Linux/macOS are untested.
 - [Claude Code](https://claude.com/claude-code) CLI on `PATH`
 - [Codex](https://developers.openai.com/codex/cli) CLI on `PATH` — only with codex on
+- [Antigravity CLI](https://antigravity.google/docs/cli/tutorial/) (`agy`) on `PATH` — only with Antigravity on
 - Rust toolchain (to install from source)
 
 ## Install
@@ -104,7 +105,7 @@ fail and print the candidates rather than pick one.
   `stop`, and `read --screen` need a live process and say so rather than fail
   silently. `ccdesk list` marks which is which.
 - **`new` prints the id it minted**, so the next command can address it. It takes
-  `--agent claude|codex` and `--cwd <dir>`, both defaulting to the caller's. It does
+  `--agent claude|codex|antigravity` and `--cwd <dir>`, both defaulting to the caller's. It does
   not steal the pane: what you were watching stays on screen.
 - **`view` opens the image in a window floating over the panes** (PNG, JPEG, GIF,
   WebP, BMP). The layout is left alone; the window opens in the top-right corner of the
@@ -125,7 +126,7 @@ fail and print the candidates rather than pick one.
 All of them are off by default, and each is one line in `~/.ccdesk/config.json`:
 
 ```json
-{ "codex": "on", "usage_display": "on", "notify": ["waiting", "done"] }
+{ "codex": "on", "antigravity": "on", "usage_display": "on", "notify": ["waiting", "done"] }
 ```
 
 ### Codex
@@ -142,6 +143,17 @@ Two things come from codex itself, not ccdesk:
 - A codex row has no name until you send your first prompt.
 - Codex prints a trust warning on every launch. ccdesk takes the warning rather than
   write hook settings into your `~/.codex/config.toml`.
+
+### Antigravity
+
+Set `"antigravity": "on"` and restart ccdesk. Select `antigravity` in New Session or
+in a folder's session menu. Complete sign-in and workspace trust in the agy pane if
+prompted. `ccdesk doctor` can check that `agy` is on `PATH`.
+
+ccdesk uses agy's session-only terminal title command for sidebar state and to remember
+the conversation ID for reopening. When a row has no saved conversation ID, open
+`/resume` in its agy pane to pick a conversation. You can use `ccdesk read` with
+locally saved agy transcripts. Use `/usage` in the agy pane for quota information.
 
 ### Usage display
 
@@ -168,9 +180,8 @@ you for:
 | `waiting` | the session needs you — a permission prompt, a plan to approve |
 | `done` | the turn finished |
 
-Both agents report both events, so a codex row is called out the same way a claude one
-is. The one gap is codex's own: it has no event for waits other than tool permission,
-so a codex session blocked on something else stays silent.
+Claude and Codex can send both types of notification. Codex reports tool permission
+requests as waits. Antigravity reports its state in the sidebar.
 
 Notifications follow what the agent announced, never how a row happens to look right
 now. Only the two events above raise one, so nothing is announced for a session that

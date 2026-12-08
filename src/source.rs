@@ -768,8 +768,11 @@ impl DataSource for DemoSource {
         demo_footer()
     }
 
-    fn usage(&self, _kind: Kind) -> Usage {
-        Usage::Ready(demo_usage())
+    fn usage(&self, kind: Kind) -> Usage {
+        match kind {
+            Kind::Claude | Kind::Codex => Usage::Ready(demo_usage()),
+            Kind::Antigravity => Usage::Unavailable,
+        }
     }
 
     fn window_state(&self) -> WindowState {
@@ -883,18 +886,21 @@ fn demo_footer() -> FooterInfo {
         accounts: Kind::ORDER
             .into_iter()
             .map(|kind| {
-                (
-                    kind,
-                    AccountStatus::LoggedIn(match kind {
-                        Kind::Claude => "you · Acme, Inc.".to_string(),
-                        Kind::Codex => "you@acme.example".to_string(),
-                    }),
-                )
+                let account = match kind {
+                    Kind::Claude => AccountStatus::LoggedIn("you · Acme, Inc.".to_string()),
+                    Kind::Codex => AccountStatus::LoggedIn("you@acme.example".to_string()),
+                    Kind::Antigravity => AccountStatus::Unknown,
+                };
+                (kind, account)
             })
             .collect(),
         // 撮影は agent を 1 つも起こさないので版も架空（`latest` は None なので
         // 更新マーカーと動詞は出ない = 最新の見た目で撮れる）
-        versions: [(Kind::Claude, "2.1.220"), (Kind::Codex, "0.146.0")]
+        versions: [
+            (Kind::Claude, "2.1.220"),
+            (Kind::Codex, "0.146.0"),
+            (Kind::Antigravity, "1.5.26"),
+        ]
             .into_iter()
             .map(|(kind, current)| {
                 (

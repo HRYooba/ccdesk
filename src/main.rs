@@ -44,6 +44,9 @@ use source::{DataSource, DemoSource, LiveSource};
 use theme::{HOST_COLORS, HOST_PALETTE};
 
 fn main() -> anyhow::Result<()> {
+    if std::env::args().nth(1).as_deref() == Some(backend::antigravity::STATUS_COMMAND) {
+        return hooks::run_antigravity_status();
+    }
     // **エラーログの出力先を決めるのはここだけ。** 決めていないプロセス（＝ テスト）
     // では `log_error` は何も書かない ＝ `cargo test` がユーザーの
     // `~/.ccdesk/error.log` を汚さない（[`ccdesk::enable_error_log`]）
