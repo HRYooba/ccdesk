@@ -151,7 +151,13 @@ fn user_prompt(value: &Value) -> Option<&str> {
     if value["type"] != "USER_INPUT" || value["source"] != "USER_EXPLICIT" {
         return None;
     }
-    message_text(value)
+    let text = message_text(value)?;
+    // agy may wrap the prompt with workspace context before storing it.
+    let prompt = text
+        .strip_prefix("<USER_REQUEST>\n")
+        .and_then(|body| body.rsplit_once("\n</USER_REQUEST>\n<ADDITIONAL_METADATA>"))
+        .map_or(text, |(prompt, _)| prompt);
+    (!prompt.trim().is_empty()).then_some(prompt)
 }
 
 fn message_text(value: &Value) -> Option<&str> {
@@ -235,5 +241,13 @@ mod tests {
         assert_eq!(Antigravity.message(&prompt).unwrap().speaker(), "user");
         assert_eq!(Antigravity.message(&answer).unwrap().speaker(), "agent");
         assert!(Antigravity.message(&json!({"type": "PLANNER_RESPONSE", "tool_calls": []})).is_none());
+
+        let wrapped = json!({
+            "type": "USER_INPUT",
+            "source": "USER_EXPLICIT",
+            "content": "<USER_REQUEST>\nHello\n</USER_REQUEST>\n<ADDITIONAL_METADATA>workspace context</ADDITIONAL_METADATA>",
+        });
+        assert_eq!(user_prompt(&wrapped), Some("Hello"));
+        assert_eq!(Antigravity.message(&wrapped).unwrap().text, "Hello");
     }
 }
