@@ -120,6 +120,7 @@ pub(crate) fn run_doctor() -> anyhow::Result<()> {
     check_codex_cli().report(&mut failed);
     check_codex_account().report(&mut failed);
     check_codex_usage().report(&mut failed);
+    check_antigravity_cli().report(&mut failed);
     check_account().report(&mut failed);
     check_usage().report(&mut failed);
     check_ccdesk_dir().report(&mut failed);
@@ -185,6 +186,15 @@ fn check_codex_cli() -> Check {
         _ => Check::Warn(
             "codex CLI not found on PATH (codex sessions cannot be started)".to_string(),
         ),
+    }
+}
+
+fn check_antigravity_cli() -> Check {
+    let version = crate::backend::Kind::Antigravity.backend().version().current;
+    if version.is_empty() {
+        Check::Warn("Antigravity CLI not found on PATH (expected agy)".to_string())
+    } else {
+        Check::Ok(format!("Antigravity CLI on PATH: {version}"))
     }
 }
 

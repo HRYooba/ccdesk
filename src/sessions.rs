@@ -353,7 +353,7 @@ fn conversation_of(value: &Value, session_id: &SessionId, kind: Kind) -> Convers
         Kind::Claude => Conversation::Observed(session_id.as_str().to_string()),
         // 会話 ID を持たない codex の行は当時も再開できなかった（行メニューの
         // `open` が無効化されていた）ので、失うものは無い
-        Kind::Codex => Conversation::Unknown,
+        Kind::Codex | Kind::Antigravity => Conversation::Unknown,
     }
 }
 

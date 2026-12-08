@@ -216,15 +216,6 @@ fn end_of_complete_lines(bytes: &[u8]) -> usize {
     bytes.iter().rposition(|&b| b == b'\n').map_or(0, |at| at + 1)
 }
 
-/// その記録ファイルがこの会話のものか。**agent をまたいで同じ判定**で、
-/// claude は `<会話 ID>.jsonl`、codex は `rollout-<時刻>-<会話 ID>.jsonl` ＝
-/// どちらも**拡張子を除いた名前が会話 ID で終わる**
-fn is_for(path: &Path, conversation: &str) -> bool {
-    path.file_stem()
-        .and_then(|stem| stem.to_str())
-        .is_some_and(|stem| stem.ends_with(conversation))
-}
-
 /// agent 自身が記録の外に持っている会話名の写し（[`NameIndex`]）。
 ///
 /// **ファイルの大きさが変わったときだけ読み直す。** 索引は 1 会話 1 行の追記型
@@ -897,10 +888,11 @@ impl Titles {
         let Some(conversation) = row.conversation.id() else {
             return (None, row.transcript.take().is_some());
         };
+        let backend = row.kind.backend();
         if row
             .transcript
             .as_ref()
-            .is_some_and(|p| is_for(p, conversation) && p.is_file())
+            .is_some_and(|p| backend.transcript_matches(p, conversation) && p.is_file())
         {
             return (row.transcript.clone(), false);
         }
@@ -908,10 +900,7 @@ impl Titles {
             // 根が無い ＝ 何も読まない供給元（撮影用）。記録は触らない
             return (None, false);
         };
-        let found = row
-            .kind
-            .backend()
-            .transcript_in(root, conversation, &row.cwd);
+        let found = backend.transcript_in(root, conversation, &row.cwd);
         // 見つからなかったときは記録を消す（消えた worktree の記録を残さない）
         let changed = row.transcript != found;
         row.transcript = found.clone();
@@ -1175,7 +1164,7 @@ pub(crate) mod tests {
         // 記録の場所は**会話 ID から日ディレクトリを導いて**見つける
         // （ファイル名の時刻部分を組み立て直すとタイムゾーンで腐る）
         assert!(
-            row.transcript.as_ref().is_some_and(|p| is_for(p, conversation)),
+            row.transcript.as_ref().is_some_and(|p| Kind::Codex.backend().transcript_matches(p, conversation)),
             "did not record where the rollout is: {:?}",
             row.transcript
         );

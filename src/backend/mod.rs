@@ -13,6 +13,7 @@
 //! **どの agent を出すかは設定 1 箇所**（[`Kind::enabled`]）。任意の agent は
 //! opt-in で、切っている間は表示も導線もポーリングもその agent へ届かない。
 
+pub(crate) mod antigravity;
 pub(crate) mod claude;
 pub(crate) mod codex;
 pub(crate) mod codex_app_server;
@@ -86,6 +87,7 @@ pub(crate) enum Kind {
     #[default]
     Claude,
     Codex,
+    Antigravity,
 }
 
 impl Kind {
@@ -95,14 +97,14 @@ impl Kind {
     /// **「今出す agent」はこれではない**（[`Self::enabled`]）。この一覧は
     /// 保存値の復元（[`Self::parse`]）と網羅の検査が読む正本で、設定で切っても
     /// 縮まない ＝ off の agent の行を保存から読めなくなることがない
-    pub(crate) const ORDER: [Self; 2] = [Self::Claude, Self::Codex];
+    pub(crate) const ORDER: [Self; 3] = [Self::Claude, Self::Codex, Self::Antigravity];
 
     /// **opt-in の agent**（既定では出さない）。ここに載っていない agent は
     /// 設定に関係なく常に出る。
     ///
     /// claude は ccdesk の前提（無ければ何もできない）なので切れない。
     /// codex は任意なので opt-in ＝ 「選べるのは追加の agent だけ」という規則
-    const OPTIONAL: [Self; 1] = [Self::Codex];
+    const OPTIONAL: [Self; 2] = [Self::Codex, Self::Antigravity];
 
     /// 設定（`~/.ccdesk/config.json`）から今出す agent の一覧を組む。
     ///
@@ -132,6 +134,7 @@ impl Kind {
         match self {
             Self::Claude => "claude",
             Self::Codex => "codex",
+            Self::Antigravity => "antigravity",
         }
     }
 
@@ -157,6 +160,7 @@ impl Kind {
         match self {
             Self::Claude => &claude::Claude,
             Self::Codex => &codex::Codex,
+            Self::Antigravity => &antigravity::Antigravity,
         }
     }
 
@@ -328,6 +332,13 @@ pub(crate) trait Backend: Send + Sync {
         conversation: &str,
         cwd: &str,
     ) -> Option<std::path::PathBuf>;
+
+    /// Whether a cached transcript path still refers to the active conversation.
+    fn transcript_matches(&self, path: &std::path::Path, conversation: &str) -> bool {
+        path.file_stem()
+            .and_then(|stem| stem.to_str())
+            .is_some_and(|stem| stem.ends_with(conversation))
+    }
 
     /// **その会話を再開できる cwd**（`transcript` は解決済みの記録の場所）。
     ///
@@ -553,7 +564,7 @@ pub(crate) mod tests {
     #[test]
     fn the_stored_spelling_of_every_kind_is_fixed() {
         let spellings: Vec<&str> = Kind::ORDER.iter().map(|k| k.as_str()).collect();
-        assert_eq!(spellings, ["claude", "codex"]);
+        assert_eq!(spellings, ["claude", "codex", "antigravity"]);
     }
 
     /// **任意の agent は opt-in。** 設定を持たない人には claude だけが出る。
@@ -583,8 +594,10 @@ pub(crate) mod tests {
             "claude became switchable, so a setting could leave ccdesk with no agent"
         );
         // キーは agent の綴りそのもの（`"codex"`）＝ 設定の綴りを別に持たない
-        let by_key = |key: &str| (key == Kind::Codex.as_str()).then(|| ON.to_string());
-        assert_eq!(Kind::enabled(by_key), Kind::ORDER);
+        for kind in Kind::OPTIONAL {
+            let by_key = |key: &str| (key == kind.as_str()).then(|| ON.to_string());
+            assert_eq!(Kind::enabled(by_key), [Kind::Claude, kind]);
+        }
     }
 
     /// **行 ID は `CCDESK_ROW` にしか出ない。** hook はこの env でしか
@@ -618,6 +631,7 @@ pub(crate) mod tests {
     fn an_unknown_spelling_is_not_guessed_at() {
         assert_eq!(Kind::parse("claude"), Some(Kind::Claude));
         assert_eq!(Kind::parse("codex"), Some(Kind::Codex));
+        assert_eq!(Kind::parse("antigravity"), Some(Kind::Antigravity));
         assert_eq!(Kind::parse("Claude"), None);
         assert_eq!(Kind::parse(""), None);
     }
@@ -644,7 +658,11 @@ pub(crate) mod tests {
                 .file_stem()
                 .map(|s| s.to_string_lossy().to_string())
                 .unwrap_or_default();
-            assert_eq!(stem, kind.as_str(), "{kind:?} launches the wrong program");
+            let expected = match kind {
+                Kind::Antigravity => "agy",
+                _ => kind.as_str(),
+            };
+            assert_eq!(stem, expected, "{kind:?} launches the wrong program");
         }
     }
 }

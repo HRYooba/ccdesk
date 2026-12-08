@@ -4855,7 +4855,7 @@ mod tests {
         let top = TERM.1 - crate::ui::bottom_bar_rows(&app);
         assert_eq!(
             hits.iter().map(|h| h.row).collect::<Vec<_>>(),
-            vec![top, top + 1]
+            (top..top + hits.len() as u16).collect::<Vec<_>>()
         );
 
         // 領域の左端・右端どちらを押しても当たる
@@ -5194,7 +5194,7 @@ mod tests {
         // 押す前にどちらが起きるか分かる必要がある）
         assert_eq!(
             labels(&kind, Grouping::State),
-            ["new claude session", "new codex session", "remove project"]
+            ["new claude session", "new codex session", "new antigravity session", "remove project"]
         );
         assert_eq!(
             kind.action(Grouping::State, 0),
@@ -5212,9 +5212,16 @@ mod tests {
         );
         assert_eq!(
             kind.action(Grouping::State, 2),
+            Some(PopupAction::NewSessionIn(
+                Kind::Antigravity,
+                "C:\\dev\\shop-app".to_string()
+            ))
+        );
+        assert_eq!(
+            kind.action(Grouping::State, 3),
             Some(PopupAction::RemoveProject("C:\\dev\\shop-app".to_string()))
         );
-        assert_eq!(kind.action(Grouping::State, 3), None);
+        assert_eq!(kind.action(Grouping::State, 4), None);
     }
 
     /// Esc は開いているメニューを閉じる（階層を持たないので戻り先も無い）。
@@ -6885,6 +6892,7 @@ mod tests {
             [
                 ("new claude session".to_string(), true),
                 ("new codex session".to_string(), true),
+                ("new antigravity session".to_string(), true),
                 ("remove project".to_string(), true),
             ]
         );
@@ -6893,6 +6901,7 @@ mod tests {
             [
                 ("new claude session".to_string(), true),
                 ("new codex session".to_string(), true),
+                ("new antigravity session".to_string(), true),
                 ("remove project".to_string(), false),
             ],
             "remove project must not be selectable while sessions remain"
@@ -6905,7 +6914,9 @@ mod tests {
         let mut app = test_app(34, TERM);
         app.projects = vec!["C:\\dev\\api".to_string()];
         open(&mut app, project("C:\\dev\\api", true), 5);
-        handle_popup_key(&mut app, KeyCode::Down); // remove project を選ぶ
+        for _ in Kind::ORDER {
+            handle_popup_key(&mut app, KeyCode::Down);
+        }
         handle_popup_key(&mut app, KeyCode::Enter);
         assert_eq!(
             app.projects,
